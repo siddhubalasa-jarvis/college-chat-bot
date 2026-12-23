@@ -9,7 +9,7 @@ api_key = os.environ.get("GEMINI_API_KEY")
 if not api_key:
     st.error("GEMINI_API_KEY is missing in render environment variables.")
     st.stop()
-client = genai.client(api_key=api_key)
+client = genai.Client(api_key=api_key)
 faqs = pd.read_csv("faqs.csv")
 
 college = st.sidebar.text_input("College name and city", "Sample College").strip()
