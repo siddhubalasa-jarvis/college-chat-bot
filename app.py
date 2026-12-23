@@ -1,57 +1,58 @@
 import os
 import pandas as pd
 import streamlit as st
-from google import genai
-from google.genai import types
-
+from groq import Groq
 
 st.title("College FAQ Bot")
 
-api_key = os.environ.get("GEMINI_API_KEY") 
+api_key = os.environ.get("GROQ_API_KEY")
 if not api_key:
-    st.error("GEMINI_API_KEY is missing in render environment variables.")
+    st.error("GROQ_API_KEY is missing in Render environment variables.")
     st.stop()
-client = genai.Client(api_key=api_key)
+
+client = Groq(api_key=api_key)
 faqs = pd.read_csv("faqs.csv")
 
-college = st.sidebar.text_input("College name and city", "Sample College").strip()
+college = st.sidebar.text_input("College name (or city)", "Raghu Engineering College").strip()
 if not college:
     st.info("Type a college name in the sidebar to start.")
     st.stop()
-data = faqs[faqs["college"].str.lower() == college.lower()]
-context = "\n".join(f"Q: {r.question}\nA: {r.answer}" for r in data.itertuples())
+
 st.caption(f"Answering for {college}. Confirm fees and dates on the official website.")
 
-# keep a separate chat for each college
-messages = st.session_state.setdefault(f"chat_{college}", [])
-for m in messages:
-    st.chat_message(m["role"]).write(m["text"])
+data = faqs[faqs["college"].str.lower() == college.lower()]
+context = "\n".join(f"Q: {r.question}\nA: {r.answer}" for _, r in data.iterrows())
 
-if question := st.chat_input("Ask about admissions, fees, hostel..."):
-    st.chat_message("user").write(question)
-    history = "\n".join(f'{m["role"]}: {m["text"]}' for m in messages[-6:])
-    prompt = f"""You are the FAQ assistant for {college}.
-Use the FAQ data first. If it has no answer, search Google for
-this college. If you still can't confirm it, say you don't know.
+if "messages" not in st.session_state:
+    st.session_state.messages = []
 
-FAQ data:
-{context}
+for msg in st.session_state.messages:
+    with st.chat_message(msg["role"]):
+        st.markdown(msg["content"])
 
-Earlier chat:
-{history}
+if prompt := st.chat_input("Ask about admissions, fees, hostel..."):
+    st.session_state.messages.append({"role": "user", "content": prompt})
+    with st.chat_message("user"):
+        st.markdown(prompt)
 
-Student question: {question}"""
+    system_prompt = (
+        f"You are a helpful college FAQ assistant for {college}. "
+        f"Answer clearly using the FAQ context below if relevant:\n\n{context}"
+    )
+
     try:
-        reply = client.models.generate_content(
-            model="gemini-3.6-flash",
-            contents=prompt,
-            config=types.GenerateContentConfig(
-                tools=[types.Tool(google_search=types.GoogleSearch())]
-            ),
-        ).text
+        response = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": prompt},
+            ],
+        )
+        answer = response.choices[0].message.content
     except Exception as e:
-        st.error(f"Could not get an answer. Check your API key or limit. ({e})")
-    else:
-        st.chat_message("assistant").write(reply)
-        messages += [{"role": "user", "text": question},
-                     {"role": "assistant", "text": reply}]
+        answer = f"Could not get an answer. Check your API key or limit. ({e})"
+
+    st.session_state.messages.append({"role": "assistant", "content": answer})
+    with st.chat_message("assistant"):
+        st.markdown(answer)
+
