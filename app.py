@@ -1,12 +1,14 @@
 import os
-import pandas as pd
 import streamlit as st
 from google import genai
-from google.genai import types
+
 
 st.title("College FAQ Bot")
 
-api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY")
+api_key = os.environ.get("GEMINI_API_KEY") 
+if not api_key:
+    st.error("GEMINI_API_KEY is missing in render environment variables.")
+    st.stop()
 client = genai.client(api_key=api_key)
 faqs = pd.read_csv("faqs.csv")
 
