@@ -1,3 +1,4 @@
+import os
 import pandas as pd
 import streamlit as st
 from google import genai
@@ -5,7 +6,8 @@ from google.genai import types
 
 st.title("College FAQ Bot")
 
-client = genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
+api_key = os.environ.get("GEMINI_API_KEY") or st.secrets.get("GEMINI_API_KEY")
+client = genai.client(api_key=api_key)
 faqs = pd.read_csv("faqs.csv")
 
 college = st.sidebar.text_input("College name and city", "Sample College").strip()
